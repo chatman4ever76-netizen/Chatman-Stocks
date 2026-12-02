@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Chapman Stocks</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#14281f">
+<style>
+:root{--bg:#f3f1ec;--bar:#14281f;--ink:#1c1c1a;--bar-ink:#eef3ee;--line:#d6d2c8;--card:#fff;--accent:#2f7d52;--del:#b5483a}
+@media (prefers-color-scheme:dark){:root{--bg:#161a17;--ink:#e8ebe7;--line:#2e3630;--card:#1f2521;--accent:#4aa876}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{flex:none;background:var(--bar);color:var(--bar-ink);text-align:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 8px 6px}
+header h1{font-size:15px;font-weight:600;letter-spacing:.3px}
+#add{margin-top:5px;font:inherit;font-size:12px;padding:3px 14px;border:1px solid var(--bar-ink);border-radius:999px;background:transparent;color:var(--bar-ink)}
+#add:active{background:var(--accent)}
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px;display:none}
+.view.on{display:block}
+.row{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;margin-bottom:6px}
+select,input{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px;min-width:0}
+.row select{flex:1}.row input{flex:1.2}
+.x{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--del);background:transparent;color:var(--del);font-size:13px;line-height:1;padding:0}
+.x:active{background:var(--del);color:#fff}
+.empty{text-align:center;opacity:.6;padding:24px 8px}
+.addt{display:flex;gap:6px;margin-bottom:8px}
+.addt input{flex:1;text-transform:uppercase}
+.addt button{font:inherit;padding:6px 14px;border:0;border-radius:6px;background:var(--accent);color:#fff}
+.trow{justify-content:space-between;padding:8px 10px;font-weight:600}
+nav{flex:none;display:flex;background:var(--bar);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;padding:7px 0;border:0;background:transparent;color:var(--bar-ink);opacity:.6;font:inherit;font-size:11px}
+nav button.on{opacity:1;box-shadow:inset 0 2px 0 var(--accent)}
+nav .ic{display:block;font-size:16px;line-height:1.1}
+</style>
+</head>
+<body>
+<header><h1>Chapman Stocks</h1><button id="add">+ Add row</button></header>
+<main>
+  <section class="view on" id="home"></section>
+  <section class="view" id="settings">
+    <div class="addt"><input id="t" placeholder="Ticker (e.g. AAPL)" maxlength="10" autocapitalize="characters"><button id="ta">Add</button></div>
+    <div id="tl"></div>
+  </section>
+</main>
+<nav>
+  <button class="on" data-v="home"><span class="ic">&#8962;</span>Home</button>
+  <button data-v="settings"><span class="ic">&#9881;</span>Settings</button>
+</nav>
+<script>
+let S={tickers:[],rows:[]};
+try{const d=JSON.parse(localStorage.getItem("chapman")||"null");if(d)S=d}catch(e){}
+const save=()=>{try{localStorage.setItem("chapman",JSON.stringify(S))}catch(e){}};
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function renderHome(){
+  const h=$("home");
+  if(!S.rows.length){h.innerHTML='<div class="empty">No entries yet. Tap + Add row.</div>';return}
+  h.innerHTML=S.rows.map((r,i)=>{
+    const list=S.tickers.includes(r.t)||!r.t?S.tickers:[r.t,...S.tickers];
+    const opts=list.length?list.map(t=>`<option${t===r.t?" selected":""}>${esc(t)}</option>`).join(""):'<option value="">Add tickers in Settings</option>';
+    return `<div class="row"><select data-i="${i}">${opts}</select><input type="date" data-i="${i}" value="${r.d}"><button class="x" data-i="${i}" aria-label="Delete">&times;</button></div>`;
+  }).join("");
+}
+function renderSettings(){
+  $("tl").innerHTML=S.tickers.length?S.tickers.map((t,i)=>`<div class="row trow"><span>${esc(t)}</span><button class="x" data-i="${i}" aria-label="Delete">&times;</button></div>`).join(""):'<div class="empty">No tickers yet. Type one above.</div>';
+}
+$("add").onclick=()=>{S.rows.push({t:S.tickers[0]||"",d:today()});save();renderHome();$("home").scrollTop=1e9};
+$("home").addEventListener("change",e=>{const i=+e.target.dataset.i;if(e.target.tagName==="SELECT")S.rows[i].t=e.target.value;else S.rows[i].d=e.target.value;save()});
+$("home").addEventListener("click",e=>{if(e.target.classList.contains("x")){S.rows.splice(+e.target.dataset.i,1);save();renderHome()}});
+function addTicker(){const v=$("t").value.trim().toUpperCase();if(v&&!S.tickers.includes(v)){S.tickers.push(v);S.rows.forEach(r=>{if(!r.t)r.t=v});save();renderSettings();renderHome()}$("t").value=""}
+$("ta").onclick=addTicker;$("t").onkeydown=e=>{if(e.key==="Enter")addTicker()};
+$("tl").addEventListener("click",e=>{if(e.target.classList.contains("x")){S.tickers.splice(+e.target.dataset.i,1);save();renderSettings();renderHome()}});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id===b.dataset.v));
+  $("add").style.visibility=b.dataset.v==="home"?"visible":"hidden";
+});
+renderHome();renderSettings();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
